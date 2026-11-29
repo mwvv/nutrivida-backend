@@ -62,6 +62,7 @@ Base: `http://localhost:8080/api/v1`
 | `/auth/login`, `/auth/register` | POST | Público |
 | `/auth/me` | GET | Cualquier usuario autenticado |
 | `/ventas/compra` | POST | Cualquier usuario autenticado (compra del carrito) |
+| `/ventas/mis-compras` | GET | Cualquier usuario autenticado (solo ve sus propias compras) |
 | `/productos`, `/productos/{id}` | GET | Público (catálogo) |
 | `/productos`, `/productos/{id}` | POST, PUT, DELETE | Solo ADMIN |
 | `/usuarios`, `/usuarios/{id}` | GET, POST, PUT, DELETE | Solo ADMIN |
@@ -75,6 +76,8 @@ Base: `http://localhost:8080/api/v1`
 - Los precios se leen de **MySQL**, no del navegador, así que nadie puede cambiar el precio.
 - Calcula subtotales y total, suma productos repetidos y limita a 20 unidades por producto.
 - Guarda la venta y su detalle (`venta_detalle`, con el precio congelado) en una sola **transacción**.
+
+`GET /api/v1/ventas/mis-compras` devuelve el historial del usuario del token (de la más reciente a la más antigua) con el detalle de cada compra y el precio que pagó. Un usuario no puede ver las compras de otro porque el filtro sale del token, no de un parámetro.
 
 El CRUD de `/ventas` sigue siendo solo para ADMIN.
 

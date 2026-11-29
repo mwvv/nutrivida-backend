@@ -60,6 +60,7 @@ public class SecurityConfig {
                         // Cualquier usuario autenticado
                         .requestMatchers("/api/v1/auth/me").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/ventas/compra").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/ventas/mis-compras").authenticated()
                         // Solo ADMIN: gestión de productos (crear, editar, borrar), usuarios y ventas
                         .requestMatchers("/api/v1/productos/**", "/api/v1/usuarios/**", "/api/v1/ventas/**")
                         .hasRole("ADMIN")

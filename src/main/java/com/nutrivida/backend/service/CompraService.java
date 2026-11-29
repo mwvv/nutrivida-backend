@@ -18,6 +18,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class CompraService {
@@ -65,25 +67,62 @@ public class CompraService {
                     .orElseThrow(() -> new NoSuchElementException("Producto no encontrado"));
             int subtotal = producto.getPrecio() * e.getValue();
             total += subtotal;
-            lineas.add(new VentaDetalle(null, null, producto.getId(), e.getValue(), producto.getPrecio(), subtotal));
-
-            CompraDTO.Detalle d = new CompraDTO.Detalle();
-            d.setProductoId(producto.getId());
-            d.setNombre(producto.getNombre());
-            d.setCantidad(e.getValue());
-            d.setPrecioUnitario(producto.getPrecio());
-            d.setSubtotal(subtotal);
-            detalle.add(d);
+            VentaDetalle linea = new VentaDetalle(null, null, producto.getId(), e.getValue(), producto.getPrecio(), subtotal);
+            lineas.add(linea);
+            detalle.add(toDetalle(linea, producto.getNombre()));
         }
 
         Venta venta = ventaRepository.save(new Venta(null, LocalDate.now(), usuario.getId(), total));
         lineas.forEach(l -> l.setVentaId(venta.getId()));
         ventaDetalleRepository.saveAll(lineas);
 
+        return toResponse(venta, detalle);
+    }
+
+    /**
+     * Historial del usuario autenticado: solo sus compras (el usuario sale del token),
+     * cada una con su detalle y el precio que pagó en ese momento.
+     */
+    @Transactional(readOnly = true)
+    public List<CompraDTO.Response> misCompras(String correo) {
+        Usuario usuario = usuarioRepository.findByCorreo(correo)
+                .orElseThrow(() -> new NoSuchElementException("Usuario no encontrado"));
+
+        List<Venta> ventas = ventaRepository.findByUsuarioIdOrderByIdDesc(usuario.getId());
+        if (ventas.isEmpty()) {
+            return List.of();
+        }
+
+        // Dos consultas en total (detalle y productos), no una por cada venta
+        List<VentaDetalle> lineas = ventaDetalleRepository.findByVentaIdIn(ventas.stream().map(Venta::getId).toList());
+        Map<Long, String> nombres = productoRepository.findAllById(
+                        lineas.stream().map(VentaDetalle::getProductoId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Producto::getId, Producto::getNombre));
+        Map<Long, List<VentaDetalle>> porVenta = lineas.stream()
+                .collect(Collectors.groupingBy(VentaDetalle::getVentaId));
+
+        return ventas.stream()
+                .map(v -> toResponse(v, porVenta.getOrDefault(v.getId(), List.of()).stream()
+                        .map(l -> toDetalle(l, nombres.getOrDefault(l.getProductoId(), "Producto eliminado")))
+                        .toList()))
+                .toList();
+    }
+
+    private CompraDTO.Detalle toDetalle(VentaDetalle linea, String nombre) {
+        CompraDTO.Detalle d = new CompraDTO.Detalle();
+        d.setProductoId(linea.getProductoId());
+        d.setNombre(nombre);
+        d.setCantidad(linea.getCantidad());
+        d.setPrecioUnitario(linea.getPrecioUnitario());
+        d.setSubtotal(linea.getSubtotal());
+        return d;
+    }
+
+    private CompraDTO.Response toResponse(Venta venta, List<CompraDTO.Detalle> detalle) {
         CompraDTO.Response r = new CompraDTO.Response();
         r.setVentaId(venta.getId());
         r.setFecha(venta.getFecha());
-        r.setTotal(total);
+        r.setTotal(venta.getTotal());
         r.setDetalle(detalle);
         return r;
     }

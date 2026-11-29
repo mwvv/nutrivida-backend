@@ -41,6 +41,19 @@ public class VentaController {
         this.compraService = compraService;
     }
 
+    @Operation(summary = "Historial de compras del usuario autenticado",
+            description = "Disponible para cualquier usuario autenticado. Devuelve solo las compras del usuario del token, "
+                    + "de la más reciente a la más antigua, cada una con su detalle.")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Historial obtenido correctamente"),
+        @ApiResponse(responseCode = "401", description = "No autenticado")
+    })
+    @GetMapping("/mis-compras")
+    public CollectionModel<CompraDTO.Response> misCompras(Authentication authentication) {
+        return CollectionModel.of(compraService.misCompras(authentication.getName()),
+                linkTo(methodOn(VentaController.class).misCompras(null)).withSelfRel());
+    }
+
     @Operation(summary = "Compra los productos del carrito",
             description = "Disponible para cualquier usuario autenticado. Solo recibe productos y cantidades: "
                     + "el comprador se toma del token y los precios de la base de datos. "

@@ -89,6 +89,27 @@ class VentaControllerTest {
     }
 
     @Test
+    void misComprasComoClienteDevuelve200ConSusCompras() throws Exception {
+        CompraDTO.Response compra = new CompraDTO.Response();
+        compra.setVentaId(10L);
+        compra.setTotal(2000);
+        when(compraService.misCompras("cliente@gmail.com")).thenReturn(List.of(compra));
+
+        mockMvc.perform(get("/api/v1/ventas/mis-compras")
+                        .header(HttpHeaders.AUTHORIZATION, Tokens.cliente(jwtService)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded").exists())
+                .andExpect(jsonPath("$._links.self.href").exists());
+    }
+
+    @Test
+    void misComprasSinTokenDevuelve401() throws Exception {
+        mockMvc.perform(get("/api/v1/ventas/mis-compras"))
+                .andExpect(status().isUnauthorized());
+        verify(compraService, never()).misCompras(any());
+    }
+
+    @Test
     void crearVentaDirectaComoClienteSigueDevolviendo403() throws Exception {
         mockMvc.perform(post("/api/v1/ventas")
                         .header(HttpHeaders.AUTHORIZATION, Tokens.cliente(jwtService))

@@ -126,6 +126,44 @@ class CompraServiceTest {
     }
 
     @Test
+    void misComprasDevuelveSoloLasDelUsuarioConSuDetalle() {
+        when(usuarioRepository.findByCorreo("cliente@gmail.com"))
+                .thenReturn(Optional.of(DatosFalsos.usuario(2L, "CLIENTE")));
+        when(ventaRepository.findByUsuarioIdOrderByIdDesc(2L)).thenReturn(List.of(
+                new Venta(11L, LocalDate.of(2026, 11, 29), 2L, 3000),
+                new Venta(10L, LocalDate.of(2026, 11, 20), 2L, 2500)));
+        when(ventaDetalleRepository.findByVentaIdIn(List.of(11L, 10L))).thenReturn(List.of(
+                new VentaDetalle(1L, 11L, 1L, 3, 1000, 3000),
+                new VentaDetalle(2L, 10L, 3L, 1, 2500, 2500)));
+        Producto p1 = producto(1L, 1200);
+        p1.setNombre("Proteína vegetal");
+        Producto p3 = producto(3L, 2500);
+        p3.setNombre("Barra de avena");
+        when(productoRepository.findAllById(List.of(1L, 3L))).thenReturn(List.of(p1, p3));
+
+        List<CompraDTO.Response> compras = compraService.misCompras("cliente@gmail.com");
+
+        assertEquals(2, compras.size());
+        assertEquals(11L, compras.get(0).getVentaId());
+        assertEquals(3000, compras.get(0).getTotal());
+        CompraDTO.Detalle linea = compras.get(0).getDetalle().get(0);
+        assertEquals("Proteína vegetal", linea.getNombre());
+        // Muestra el precio pagado (1000), no el precio actual del producto (1200)
+        assertEquals(1000, linea.getPrecioUnitario());
+        assertEquals("Barra de avena", compras.get(1).getDetalle().get(0).getNombre());
+    }
+
+    @Test
+    void misComprasSinComprasDevuelveListaVacia() {
+        when(usuarioRepository.findByCorreo("cliente@gmail.com"))
+                .thenReturn(Optional.of(DatosFalsos.usuario(2L, "CLIENTE")));
+        when(ventaRepository.findByUsuarioIdOrderByIdDesc(2L)).thenReturn(List.of());
+
+        assertEquals(0, compraService.misCompras("cliente@gmail.com").size());
+        verify(ventaDetalleRepository, never()).findByVentaIdIn(any());
+    }
+
+    @Test
     void comprarMasDe20UnidadesDelMismoProductoLanzaExcepcion() {
         when(usuarioRepository.findByCorreo("cliente@gmail.com"))
                 .thenReturn(Optional.of(DatosFalsos.usuario(2L, "CLIENTE")));
