@@ -1,9 +1,11 @@
 package com.nutrivida.backend.controller;
 
+import com.nutrivida.backend.dto.CompraDTO;
 import com.nutrivida.backend.dto.VentaDTO;
 import com.nutrivida.backend.security.JwtService;
 import com.nutrivida.backend.security.SecurityConfig;
 import com.nutrivida.backend.security.UsuarioDetailsService;
+import com.nutrivida.backend.service.CompraService;
 import com.nutrivida.backend.service.VentaService;
 import com.nutrivida.backend.util.DatosFalsos;
 import com.nutrivida.backend.util.Tokens;
@@ -20,6 +22,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -44,6 +47,55 @@ class VentaControllerTest {
 
     @MockitoBean
     private UsuarioDetailsService usuarioDetailsService;
+
+    @MockitoBean
+    private CompraService compraService;
+
+    private static final String CARRITO = "{\"items\":[{\"productoId\":1,\"cantidad\":2}]}";
+
+    @Test
+    void comprarComoClienteDevuelve201YUsaElCorreoDelToken() throws Exception {
+        CompraDTO.Response respuesta = new CompraDTO.Response();
+        respuesta.setVentaId(10L);
+        respuesta.setTotal(2000);
+        when(compraService.comprar(eq("cliente@gmail.com"), any(CompraDTO.Request.class))).thenReturn(respuesta);
+
+        mockMvc.perform(post("/api/v1/ventas/compra")
+                        .header(HttpHeaders.AUTHORIZATION, Tokens.cliente(jwtService))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CARRITO))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.ventaId").value(10))
+                .andExpect(jsonPath("$.total").value(2000));
+    }
+
+    @Test
+    void comprarSinTokenDevuelve401() throws Exception {
+        mockMvc.perform(post("/api/v1/ventas/compra")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CARRITO))
+                .andExpect(status().isUnauthorized());
+        verify(compraService, never()).comprar(any(), any());
+    }
+
+    @Test
+    void comprarConCarritoVacioDevuelve400() throws Exception {
+        mockMvc.perform(post("/api/v1/ventas/compra")
+                        .header(HttpHeaders.AUTHORIZATION, Tokens.cliente(jwtService))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[]}"))
+                .andExpect(status().isBadRequest());
+        verify(compraService, never()).comprar(any(), any());
+    }
+
+    @Test
+    void crearVentaDirectaComoClienteSigueDevolviendo403() throws Exception {
+        mockMvc.perform(post("/api/v1/ventas")
+                        .header(HttpHeaders.AUTHORIZATION, Tokens.cliente(jwtService))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usuarioId\":2,\"total\":1000}"))
+                .andExpect(status().isForbidden());
+    }
 
     @Test
     void listarComoAdminDevuelve200ConLinks() throws Exception {

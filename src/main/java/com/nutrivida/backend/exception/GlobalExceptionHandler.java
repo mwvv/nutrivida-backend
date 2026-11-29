@@ -40,6 +40,11 @@ public class GlobalExceptionHandler {
                 "No se pudo completar la operación: el registro está relacionado con otros datos o ya existe", null);
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException ex) {
+        return construir(HttpStatus.BAD_REQUEST, ex.getMessage(), null);
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex) {
         return construir(HttpStatus.UNAUTHORIZED, "Correo o contraseña incorrectos", null);

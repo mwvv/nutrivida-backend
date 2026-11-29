@@ -61,10 +61,22 @@ Base: `http://localhost:8080/api/v1`
 |---|---|---|
 | `/auth/login`, `/auth/register` | POST | Público |
 | `/auth/me` | GET | Cualquier usuario autenticado |
+| `/ventas/compra` | POST | Cualquier usuario autenticado (compra del carrito) |
 | `/productos`, `/productos/{id}` | GET | Público (catálogo) |
 | `/productos`, `/productos/{id}` | POST, PUT, DELETE | Solo ADMIN |
 | `/usuarios`, `/usuarios/{id}` | GET, POST, PUT, DELETE | Solo ADMIN |
 | `/ventas`, `/ventas/{id}` | GET, POST, PUT, DELETE | Solo ADMIN |
+
+### Compra desde el carrito
+
+`POST /api/v1/ventas/compra` recibe solo `{ "items": [{ "productoId": 1, "cantidad": 2 }] }`. La lógica de negocio está en `CompraService`:
+
+- El comprador se toma del **token**, no del JSON, así que nadie puede comprar a nombre de otro.
+- Los precios se leen de **MySQL**, no del navegador, así que nadie puede cambiar el precio.
+- Calcula subtotales y total, suma productos repetidos y limita a 20 unidades por producto.
+- Guarda la venta y su detalle (`venta_detalle`, con el precio congelado) en una sola **transacción**.
+
+El CRUD de `/ventas` sigue siendo solo para ADMIN.
 
 Respuestas de error: **401** si falta el token o es inválido, **403** si el rol no tiene permiso, **400** con el detalle por campo si falla una validación y **404** si el recurso no existe.
 

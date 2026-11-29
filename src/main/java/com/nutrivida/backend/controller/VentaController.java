@@ -1,6 +1,8 @@
 package com.nutrivida.backend.controller;
 
+import com.nutrivida.backend.dto.CompraDTO;
 import com.nutrivida.backend.dto.VentaDTO;
+import com.nutrivida.backend.service.CompraService;
 import com.nutrivida.backend.service.VentaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -10,6 +12,7 @@ import jakarta.validation.Valid;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,9 +34,27 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 public class VentaController {
 
     private final VentaService ventaService;
+    private final CompraService compraService;
 
-    public VentaController(VentaService ventaService) {
+    public VentaController(VentaService ventaService, CompraService compraService) {
         this.ventaService = ventaService;
+        this.compraService = compraService;
+    }
+
+    @Operation(summary = "Compra los productos del carrito",
+            description = "Disponible para cualquier usuario autenticado. Solo recibe productos y cantidades: "
+                    + "el comprador se toma del token y los precios de la base de datos. "
+                    + "Guarda la venta y su detalle en una sola transacción.")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "201", description = "Compra registrada"),
+        @ApiResponse(responseCode = "400", description = "Carrito vacío o cantidades inválidas"),
+        @ApiResponse(responseCode = "401", description = "No autenticado"),
+        @ApiResponse(responseCode = "404", description = "Algún producto no existe")
+    })
+    @PostMapping("/compra")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CompraDTO.Response comprar(@Valid @RequestBody CompraDTO.Request dto, Authentication authentication) {
+        return compraService.comprar(authentication.getName(), dto);
     }
 
     @Operation(summary = "Obtiene todas las ventas", description = "Retorna la lista completa de ventas registradas en el sistema")
